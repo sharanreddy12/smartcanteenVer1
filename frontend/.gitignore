@@ -1,4 +1,4 @@
-# Logs
+# Logs # C:\Users\durgamsharan\OneDrive\Desktop\Documents\NewWindsurf\NewSmartAnti\NewSmartAntiVer\smartcanteen\frontend\.gitignore
 logs
 *.log
 npm-debug.log*
@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.production
 
 # Editor directories and files
 .vscode/*
