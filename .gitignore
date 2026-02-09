@@ -1,0 +1,47 @@
+# Common ignores
+node_modules/
+dist/
+build/
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+backend/.venv/
+backend/venv/
+backend/env/
+*.db
+*.sqlite3
+backend/canteen.db
+
+# Environment variables
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+
+# Frontend specific
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/bun.lockb
+
+# Scratch / Temporary files
+test_ist.html
+test_ist_conversion.js
+debug.js
+debug_orders.js
+frontend/debug.js
+frontend/debug_orders.js
