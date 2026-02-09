@@ -95,7 +95,7 @@ export default function OrderBilling({
           quantity: item.quantity,
           description: item.menuItem.description
         })),
-        notes: `Order #${order.id} - ${cartItems.length} items`,
+        notes: order.id ? `Order ORD-${String(order.id).padStart(6, '0')} - ${cartItems.length} items` : `New order - ${cartItems.length} items`,
         payment_method: method,
         subtotal: totalAmount,
         tax_amount: taxAmount,
@@ -157,7 +157,9 @@ export default function OrderBilling({
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-gray-600">Order ID:</span>
-                  <Badge variant="outline">#{order.id}</Badge>
+                  <Badge variant="outline">
+                    {order.id ? `ORD-${String(order.id).padStart(6, '0')}` : "Generating..."}
+                  </Badge>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-gray-600">Items:</span>

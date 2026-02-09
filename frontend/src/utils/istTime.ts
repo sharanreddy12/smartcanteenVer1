@@ -16,21 +16,11 @@ export const formatISTTime = (date: Date | string): string => {
   try {
     const dateObj = typeof date === 'string' ? new Date(date) : date;
     
-    // Check if the date is in UTC format (from backend) or local time
-    // Backend sends UTC timestamps, so we need to convert them to IST
-    const isUTC = typeof date === 'string' && date.includes('T') && (date.includes('Z') || date.includes('+'));
-    
-    let istTime: Date;
-    
-    if (isUTC || typeof date === 'string') {
-      // Convert UTC to IST by adding 5:30 hours
-      const utcTime = dateObj.getTime();
-      const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
-      istTime = new Date(utcTime + istOffset);
-    } else {
-      // For local Date objects, assume they're already in the correct timezone
-      istTime = dateObj;
-    }
+    // Always convert to IST by adding 5.5 hours
+    // This works for both Date objects and UTC strings
+    const utcTime = dateObj.getTime();
+    const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
+    const istTime = new Date(utcTime + istOffset);
     
     // Use reliable formatting instead of toLocaleTimeString
     const hours = istTime.getHours();
@@ -44,7 +34,7 @@ export const formatISTTime = (date: Date | string): string => {
     console.log('IST Time Conversion:', {
       input: date,
       inputDateObj: dateObj,
-      isUTC: isUTC,
+      utcTime: utcTime,
       istTime: istTime,
       result: result,
       hours: hours,
@@ -75,20 +65,10 @@ export const formatISTDate = (date: Date | string): string => {
   try {
     const dateObj = typeof date === 'string' ? new Date(date) : date;
     
-    // Check if the date is in UTC format (from backend) or local time
-    const isUTC = typeof date === 'string' && date.includes('T') && (date.includes('Z') || date.includes('+'));
-    
-    let istTime: Date;
-    
-    if (isUTC || typeof date === 'string') {
-      // Convert UTC to IST by adding 5:30 hours
-      const utcTime = dateObj.getTime();
-      const istOffset = 5.5 * 60 * 60 * 1000;
-      istTime = new Date(utcTime + istOffset);
-    } else {
-      // For local Date objects, assume they're already in the correct timezone
-      istTime = dateObj;
-    }
+    // Always convert to IST by adding 5.5 hours
+    const utcTime = dateObj.getTime();
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istTime = new Date(utcTime + istOffset);
     
     // Use reliable formatting instead of toLocaleDateString
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -100,7 +80,6 @@ export const formatISTDate = (date: Date | string): string => {
     
     console.log('IST Date Conversion:', {
       input: date,
-      isUTC: isUTC,
       result: result,
       day: day,
       month: month,
@@ -116,6 +95,44 @@ export const formatISTDate = (date: Date | string): string => {
     const month = months[dateObj.getMonth()];
     const year = dateObj.getFullYear();
     return `${day} ${month} ${year}`;
+  }
+};
+
+/**
+ * Format date that is already in IST (no timezone conversion)
+ * @param date - Date object or ISO string (already in IST)
+ * @returns Formatted date string (e.g., "27 Jan 2026")
+ */
+export const formatDateOnly = (date: Date | string): string => {
+  try {
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    
+    // Use reliable formatting without timezone conversion
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const day = dateObj.getDate();
+    const month = months[dateObj.getMonth()];
+    const year = dateObj.getFullYear();
+    
+    const result = `${day} ${month} ${year}`;
+    
+    console.log('Date Only Conversion:', {
+      input: date,
+      result: result,
+      day: day,
+      month: month,
+      year: year
+    });
+    
+    return result;
+  } catch (error) {
+    console.error('Error formatting date only:', error);
+    // Fallback to simple formatting
+    const dateObj = typeof date === 'string' ? new Date(date) : date;
+    return dateObj.toLocaleDateString('en-US', { 
+      day: 'numeric', 
+      month: 'short', 
+      year: 'numeric' 
+    });
   }
 };
 
@@ -157,6 +174,98 @@ export const getISTDisplay = (date: Date | string): ISTTimeDisplay => {
  */
 export const getCurrentISTTime = (): string => {
   return formatISTTime(new Date());
+};
+
+/**
+ * Get current IST date in YYYY-MM-DD format (for API calls)
+ * @returns Current IST date string in YYYY-MM-DD format
+ */
+export const getCurrentISTDateForAPI = (): string => {
+  const now = new Date();
+  const utcTime = now.getTime();
+  const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
+  const istNow = new Date(utcTime + istOffset);
+  
+  const year = istNow.getFullYear();
+  const month = String(istNow.getMonth() + 1).padStart(2, '0');
+  const day = String(istNow.getDate()).padStart(2, '0');
+  
+  return `${year}-${month}-${day}`;
+};
+
+/**
+ * Get current business day in IST for billing purposes
+ * Business day runs from 6:00 AM to next day 5:59 AM IST
+ * @returns Business day string in YYYY-MM-DD format
+ */
+export const getBusinessDayForAPI = (): string => {
+  const now = new Date();
+  
+  // Use proper IST calculation by creating a new date with the offset
+  const utcTime = now.getTime();
+  const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
+  const istNow = new Date(utcTime + istOffset);
+  
+  // Get the correct IST hour
+  const istHour = istNow.getUTCHours(); // Use UTC hours after offset
+  
+  console.log('🕐 getBusinessDayForAPI Debug:', {
+    utcTime: now.toISOString(),
+    istTime: istNow.toISOString(),
+    istHour: istHour,
+    istDate: istNow.toISOString().split('T')[0]
+  });
+  
+  // If it's before 6 AM IST, it's still previous business day
+  if (istHour < 6) {
+    // Go back to previous day
+    istNow.setUTCDate(istNow.getUTCDate() - 1);
+    console.log('🕐 Before 6 AM IST, using previous business day:', istNow.toISOString().split('T')[0]);
+  }
+  
+  const year = istNow.getUTCFullYear();
+  const month = String(istNow.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(istNow.getUTCDate()).padStart(2, '0');
+  
+  const result = `${year}-${month}-${day}`;
+  console.log('🕐 Final business day result:', result);
+  return result;
+};
+
+/**
+ * Get IST date range for a given number of days back
+ * @param daysBack - Number of days to go back from today
+ * @returns Object with start and end dates in YYYY-MM-DD format
+ */
+export const getISTDateRange = (daysBack: number = 0): { start: string; end: string } => {
+  // Get current IST date first
+  const now = new Date();
+  const utcTime = now.getTime();
+  const istOffset = 5.5 * 60 * 60 * 1000; // 5.5 hours in milliseconds
+  const istNow = new Date(utcTime + istOffset);
+  
+  // Use IST date for calculations
+  const endYear = istNow.getFullYear();
+  const endMonth = String(istNow.getMonth() + 1).padStart(2, '0');
+  const endDay = String(istNow.getDate()).padStart(2, '0');
+  const endStr = `${endYear}-${endMonth}-${endDay}`;
+  
+  // Calculate start date by going back daysBack days from IST now
+  const startDate = new Date(istNow.getTime() - daysBack * 24 * 60 * 60 * 1000);
+  const startYear = startDate.getFullYear();
+  const startMonth = String(startDate.getMonth() + 1).padStart(2, '0');
+  const startDay = String(startDate.getDate()).padStart(2, '0');
+  const startStr = `${startYear}-${startMonth}-${startDay}`;
+  
+  console.log('📅 IST Date Range Calculation:', {
+    localNow: now,
+    istNow: istNow,
+    daysBack,
+    start: startStr,
+    end: endStr
+  });
+  
+  return { start: startStr, end: endStr };
 };
 
 /**

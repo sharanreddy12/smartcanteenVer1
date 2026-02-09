@@ -17,14 +17,15 @@ class MenuItem(Base):
     is_vegetarian = Column(Boolean, default=True)
     is_spicy = Column(Boolean, default=False)
     is_available = Column(Boolean, default=True)
+    present_stocks = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
     
-    # Relationships
-    prep_predictions = relationship(
-        "PreparationTimePrediction",
-        back_populates="menu_item"
-    )
-    demand_forecasts = relationship(
-        "DemandForecast",
-        back_populates="menu_item"
-    )
+    # Relationships - temporarily commented out to avoid import issues
+    # prep_predictions = relationship(
+    #     "PreparationTimePrediction",
+    #     back_populates="menu_item"
+    # )
+    # demand_forecasts = relationship(
+    #     "DemandForecast",
+    #     back_populates="menu_item"
+    # )

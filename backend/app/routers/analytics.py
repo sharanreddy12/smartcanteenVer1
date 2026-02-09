@@ -2,13 +2,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.database.session import get_db
 from app.core.dependencies import get_current_user
-from app.services.analytics_service import AnalyticsService
+from app.services.historical_analytics_service import HistoricalAnalyticsService
 
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
+
+# Test endpoint
+@router.get("/test")
+async def test_analytics_endpoint():
+    """
+    Test endpoint to verify analytics router is working
+    """
+    return {"message": "Analytics router is working!", "status": "success"}
 
 # Cache for analytics data (simple in-memory cache)
 analytics_cache = {}
@@ -27,9 +35,40 @@ def get_cached_data(cache_key: str) -> Optional[dict]:
             return data
     return None
 
-def set_cached_data(cache_key: str, data: dict):
+def set_cached_data(cache_key: str, data: dict, expire_seconds: int = None):
     """Cache analytics data with timestamp"""
     analytics_cache[cache_key] = (data, time.time())
+    # expire_seconds parameter is accepted but not used in this simple cache implementation
+
+@router.get("/clear-all-cache")
+async def clear_all_analytics_cache(
+    user=Depends(get_current_user)
+):
+    """
+    Clear all analytics cache (for testing/debugging)
+    Only accessible by SUPER_ADMIN and ADMIN roles
+    """
+    if user.role not in ['SUPER_ADMIN', 'ADMIN']:
+        raise HTTPException(status_code=403, detail="Access denied. Admin privileges required.")
+    
+    global analytics_cache
+    analytics_cache.clear()
+    return {"message": "All analytics cache cleared successfully"}
+
+@router.get("/clear-cache")
+async def clear_analytics_cache(
+    user=Depends(get_current_user)
+):
+    """
+    Clear analytics cache (for testing/debugging)
+    Only accessible by SUPER_ADMIN and ADMIN roles
+    """
+    if user.role not in ['SUPER_ADMIN', 'ADMIN']:
+        raise HTTPException(status_code=403, detail="Access denied. Admin privileges required.")
+    
+    global analytics_cache
+    analytics_cache.clear()
+    return {"message": "Analytics cache cleared successfully"}
 
 @router.get("/overview")
 def get_overview_analytics(
@@ -162,29 +201,164 @@ def get_order_analytics(
 
 @router.get("/dashboard")
 async def get_analytics_dashboard(
+    start_date: Optional[str] = Query(None, description="Start date in YYYY-MM-DD format"),
+    end_date: Optional[str] = Query(None, description="End date in YYYY-MM-DD format"),
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    Get comprehensive analytics dashboard data with modern food industry metrics
+    Get historical and real-time business analytics dashboard
+    Only uses completed/paid orders data
     """
     try:
+        # Parse date parameters (handle IST timezone)
+        parsed_start_date = None
+        parsed_end_date = None
+        
+        if start_date:
+            try:
+                # Parse date in IST and convert to UTC for database query
+                ist_start_date = datetime.strptime(start_date, "%Y-%m-%d")
+                ist_offset = timedelta(hours=5, minutes=30)
+                parsed_start_date = ist_start_date - ist_offset
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid start_date format: {start_date}. Use YYYY-MM-DD format")
+        
+        if end_date:
+            try:
+                # Parse date in IST and convert to UTC for database query
+                ist_end_date = datetime.strptime(end_date, "%Y-%m-%d")
+                ist_offset = timedelta(hours=5, minutes=30)
+                parsed_end_date = ist_end_date.replace(hour=23, minute=59, second=59, microsecond=999999) - ist_offset
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid end_date format: {end_date}. Use YYYY-MM-DD format")
+        
+        # Validate date range
+        if parsed_start_date and parsed_end_date and parsed_start_date > parsed_end_date:
+            raise HTTPException(status_code=400, detail="Start date cannot be after end date")
+        
         # Check cache first
-        cache_key = get_cache_key("dashboard")
+        cache_key = get_cache_key("dashboard", {"start_date": start_date, "end_date": end_date})
         cached_data = get_cached_data(cache_key)
         if cached_data:
             return cached_data
-
-        # Get comprehensive analytics
-        analytics_data = AnalyticsService.get_comprehensive_analytics(db)
-        
-        # Cache the result
+            
+        analytics_data = HistoricalAnalyticsService.get_comprehensive_historical_analytics(
+            db, parsed_start_date, parsed_end_date
+        )
         set_cached_data(cache_key, analytics_data)
-        
         return analytics_data
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching analytics: {str(e)}")
+
+@router.get("/kpi-metrics")
+async def get_kpi_metrics(
+    start_date: Optional[str] = Query(None, description="Start date in YYYY-MM-DD format"),
+    end_date: Optional[str] = Query(None, description="End date in YYYY-MM-DD format"),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get KPI metrics with time scope comparisons
+    """
+    try:
+        # Parse date parameters
+        parsed_start_date = None
+        parsed_end_date = None
+        
+        if start_date:
+            try:
+                parsed_start_date = datetime.strptime(start_date, "%Y-%m-%d")
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid start_date format: {start_date}. Use YYYY-MM-DD format")
+        
+        if end_date:
+            try:
+                parsed_end_date = datetime.strptime(end_date, "%Y-%m-%d")
+                # Set end date to end of day
+                parsed_end_date = parsed_end_date.replace(hour=23, minute=59, second=59, microsecond=999999)
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid end_date format: {end_date}. Use YYYY-MM-DD format")
+        
+        # Validate date range
+        if parsed_start_date and parsed_end_date and parsed_start_date > parsed_end_date:
+            raise HTTPException(status_code=400, detail="Start date cannot be after end date")
+        
+        cache_key = get_cache_key("kpi_metrics", {"start_date": start_date, "end_date": end_date})
+        cached_data = get_cached_data(cache_key)
+        if cached_data:
+            return cached_data
+            
+        data = HistoricalAnalyticsService.get_kpi_metrics(db, parsed_start_date, parsed_end_date)
+        set_cached_data(cache_key, data)
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching KPI metrics: {str(e)}")
+
+@router.get("/revenue-by-time-slot")
+async def get_revenue_by_time_slot(
+    target_date: Optional[str] = Query(None, description="Date in YYYY-MM-DD format"),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get revenue analysis by time slots for a specific date
+    """
+    try:
+        cache_key = get_cache_key("revenue_time_slot", {"date": target_date})
+        cached_data = get_cached_data(cache_key)
+        if cached_data:
+            return cached_data
+            
+        data = HistoricalAnalyticsService.get_revenue_by_time_slot(db, target_date)
+        set_cached_data(cache_key, data)
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching revenue by time slot: {str(e)}")
+
+@router.get("/item-performance")
+async def get_item_performance(
+    days: int = Query(30, ge=1, le=365),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get top-selling and low-selling items analysis
+    """
+    try:
+        cache_key = get_cache_key("item_performance", {"days": days})
+        cached_data = get_cached_data(cache_key)
+        if cached_data:
+            return cached_data
+            
+        data = HistoricalAnalyticsService.get_item_performance_analysis(db, days)
+        set_cached_data(cache_key, data)
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching item performance: {str(e)}")
+
+@router.get("/revenue-trends")
+async def get_revenue_trends(
+    view_type: str = Query("daily", regex="^(daily|weekly|monthly)$"),
+    days: int = Query(30, ge=1, le=365),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get revenue trends with different view types
+    """
+    try:
+        cache_key = get_cache_key("revenue_trends", {"view_type": view_type, "days": days})
+        cached_data = get_cached_data(cache_key)
+        if cached_data:
+            return cached_data
+            
+        data = HistoricalAnalyticsService.get_revenue_trends(db, view_type, days)
+        set_cached_data(cache_key, data)
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching revenue trends: {str(e)}")
 
 @router.get("/kitchen")
 async def get_kitchen_analytics(

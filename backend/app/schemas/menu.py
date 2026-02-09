@@ -11,10 +11,10 @@ class MenuCreate(BaseModel):
     is_vegetarian: bool = True
     is_spicy: bool = False
     is_available: bool = True
+    present_stocks: int = Field(0, ge=0)
 
 class MenuResponse(MenuCreate):
     id: int
-    is_available: bool
 
     class Config:
         from_attributes = True

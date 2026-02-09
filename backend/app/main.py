@@ -13,6 +13,7 @@ from app.models.predictive_analytics import (
     PeakHourPrediction, DemandForecast, CustomerBehaviorPattern,
     ChurnPrediction, RevenueForecast, PredictiveModel
 )
+from app.models.user import User
 
 # Routers
 from app.routers import (
@@ -22,6 +23,7 @@ from app.routers import (
     admin_menu,
     admin_staff,
     admin_inventory,
+    admin_kpi,
     kitchen,
     analytics,
     auth_me,
@@ -82,6 +84,7 @@ app.include_router(orders.router)
 app.include_router(admin_menu.router)
 app.include_router(admin_staff.router)
 app.include_router(admin_inventory.router)
+app.include_router(admin_kpi.router)
 app.include_router(analytics.router)
 
 app.include_router(kitchen.router)
@@ -99,13 +102,8 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 # Health Check
 # -----------------------------
 @app.get("/")
-def root():
-    return {
-        "message": "Smart Canteen API",
-        "status": "running",
-        "version": "1.0.0",
-        "health_check": "/health"
-    }
+async def root():
+    return {"message": "Smart Canteen API", "status": "running", "version": "1.0.0", "health_check": "/health"}
 
 @app.get("/health")
 def health_check():
